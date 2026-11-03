@@ -3,19 +3,17 @@
 # Taeglicher Dashboard-Refresh fuer den hl-vault-bot.
 # NUR Anzeige: export -> deploy. KEIN rebalance (das bleibt woechentlich).
 # Der Portfoliowert bewegt sich taeglich, die Allokation aber nur woechentlich.
-# Mechanisch, kein LLM. Wird per launchd aufgerufen (~/Library/LaunchAgents/com.kollers.hlvault-*.plist).
+# Mechanisch, kein LLM. Wird per systemd-Timer auf dem Server jks aufgerufen (~/.config/systemd/user/hlvault-*).
 #
 set -euo pipefail
 
 # stderr ins stdout-Log mitnehmen, damit Fehler im selben Log landen.
 exec 2>&1
 
-# launchd liefert ein minimales Environment: HOME/PATH explizit setzen, damit
-# python3 (Homebrew) und der Vercel-Login (~/Library/Application Support/com.vercel.cli) gefunden werden.
-export HOME="/Users/kollers"
+# Timer liefern ein minimales Environment: PATH ergaenzen, damit vercel gefunden wird.
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
-REPO="/Users/kollers/Documents/dev/Johan/hl-vault-bot"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 
 echo "=== hl-vault-bot Dashboard-Refresh $(date '+%Y-%m-%d %H:%M') ==="
