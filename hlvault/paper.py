@@ -61,6 +61,11 @@ def open_positions(conn: sqlite3.Connection) -> list[dict]:
     return [dict(r) for r in cur.fetchall()]
 
 
+def _lockup(addr: str, cfg: Config) -> int:
+    p = cfg.portfolio
+    return p.core_lockup_days if addr == p.core_address else p.lockup_days
+
+
 def _ledger(conn, ts, action, usd, vault=None, name=None, note=""):
     conn.execute(
         "INSERT INTO paper_ledger (ts,action,vault_address,name,usd,note) "
@@ -128,7 +133,7 @@ def mark_to_market(conn: sqlite3.Connection, details: dict,
             "name": pos["name"], "address": pos["vault_address"],
             "usd_in": pos["usd_in"], "value": v["net"], "fee": v["fee"],
             "return_pct": v["return_pct"], "age_days": age_days,
-            "locked": age_days < cfg.portfolio.lockup_days,
+            "locked": age_days < _lockup(pos["vault_address"], cfg),
         })
     total = pf["cash"] + invested_value
     return {
@@ -170,9 +175,9 @@ def rebalance(conn: sqlite3.Connection, results, details: dict,
         age_days = (now - pos["entry_ts"]) / MS_DAY
         if addr in target:
             continue
-        if age_days < p.lockup_days:
+        if age_days < _lockup(addr, cfg):
             actions.append({"action": "hold-locked", "name": pos["name"],
-                            "usd": 0.0, "note": f"Lockup {p.lockup_days}d aktiv"})
+                            "usd": 0.0, "note": f"Lockup {_lockup(addr, cfg)}d aktiv"})
             continue
         det = details.get(addr) or api.fetch_vault_details(addr)
         v = value_position(pos, det, now, cfg)
@@ -183,8 +188,11 @@ def rebalance(conn: sqlite3.Connection, results, details: dict,
         actions.append({"action": "exit", "name": pos["name"],
                         "usd": v["net"], "note": f"{v['return_pct']:+.1%}"})
 
-    # 2. Ziel-Positionen auf-/abbauen
-    for addr, t in target.items():
+    # 2. Ziel-Positionen auf-/abbauen. Bestehende zuerst (Teilabbau macht Cash
+    # frei), HLP zuletzt: der Kern bekommt, was nach den Vaults uebrig ist.
+    order = sorted(target.items(),
+                   key=lambda kv: (kv[0] not in positions, kv[0] == p.core_address))
+    for addr, t in order:
         want = t["usd"]
         pos = positions.get(addr)
         if pos and pos["open"]:
@@ -217,7 +225,7 @@ def rebalance(conn: sqlite3.Connection, results, details: dict,
                 actions.append({"action": "deposit", "name": t["name"],
                                 "usd": delta, "note": "Nachkauf"})
             else:  # abbauen
-                if age_days < p.lockup_days:
+                if age_days < _lockup(addr, cfg):
                     actions.append({"action": "hold-locked", "name": t["name"],
                                     "usd": 0.0, "note": "Lockup aktiv"})
                     continue

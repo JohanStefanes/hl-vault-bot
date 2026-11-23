@@ -65,7 +65,11 @@ class Portfolio:
     wegen des kleinen Kapitals bewusst davon ab und traegt mehr Einzelrisiko.
     """
 
-    equal_weight: bool = True         # gleichgewichten statt Score-gewichten
+    equal_weight: bool = True         # Vaults im Satellit gleichgewichtet
+    # Kern: HLP (Protokoll-Vault, 0 % Profit-Share, 4 Tage Lockup).
+    core_address: str = "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303"
+    core_weight: float = 0.75
+    core_lockup_days: int = 4
     max_positions: int = 4            # bei kleinem Kapital: ~$60/Vault statt ~$20
     max_weight_per_vault: float = 0.30  # bei 4 Positionen faktisch 1/4, hier Hard-Cap
     min_deposit_usd: float = 20.0     # Hyperliquid Hard-Limit

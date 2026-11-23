@@ -5,7 +5,8 @@ import time
 import unittest
 from types import SimpleNamespace
 
-from hlvault import db, paper
+from hlvault import allocator, db, paper
+from hlvault.config import CONFIG
 
 DAY = paper.MS_DAY
 
@@ -22,6 +23,14 @@ def detail(all_time, month=None, commission=0.0):
     if month:
         pf.append(["month", series(month)])
     return {"portfolio": pf, "leaderCommission": commission}
+
+
+HLP = CONFIG.portfolio.core_address
+
+
+def vault(addr, vol, passed=True):
+    return SimpleNamespace(passed=passed, address=addr, name=addr, score=50.0,
+                           metrics=SimpleNamespace(vol_annual=vol))
 
 
 class Valuation(unittest.TestCase):
@@ -46,20 +55,35 @@ class TopUp(unittest.TestCase):
         now = int(time.time() * 1000)
         entry = now - 10 * DAY
         addr = "0xabc"
-        det = {addr: detail([(entry - DAY, 0.0), (now, 0.5)])}  # +50% seit Einstieg
+        det = {addr: detail([(entry - DAY, 0.0), (now, 0.5)]),  # +50% seit Einstieg
+               HLP: detail([(entry - DAY, 0.0), (now, 0.0)])}
         with tempfile.TemporaryDirectory() as tmp:
             conn = db.connect(os.path.join(tmp, "t.db"))
-            paper.init_portfolio(conn, 550.0)
-            conn.execute("UPDATE paper_portfolio SET cash=450 WHERE id=1")
+            paper.init_portfolio(conn, 950.0)
+            conn.execute("UPDATE paper_portfolio SET cash=850 WHERE id=1")
             conn.execute("INSERT INTO paper_positions (vault_address,name,usd_in,"
                          "entry_ts,hwm_ratio,open) VALUES (?,?,?,?,1.0,1)",
                          (addr, "V", 100.0, entry))
-            res = [SimpleNamespace(passed=True, address=addr, name="V", score=50.0)]
-            # Gesamt 450+150=600, Cap 30% -> Ziel 180, Nachkauf 30
+            res = [vault(addr, 0.1)]
+            # Gesamt 850+150=1000, 25 % Satellit -> Ziel 250, Nachkauf 100
             paper.rebalance(conn, res, det)
             usd_in = conn.execute("SELECT usd_in FROM paper_positions").fetchone()[0]
             conn.close()
-        self.assertAlmostEqual(usd_in, 180.0)
+        self.assertAlmostEqual(usd_in, 250.0)
+
+
+class CoreSatellite(unittest.TestCase):
+    def test_lowest_vol_fills_satellite_rest_hlp(self):
+        res = [vault(f"0x{i}", vol) for i, vol in enumerate([0.5, 0.1, 0.3, 0.2, 0.9])]
+        plan = allocator.propose(res, 250.0)
+        # 62.50 Satellit / 20 USDC Minimum -> 3 Vaults, die ruhigsten
+        self.assertEqual([p["address"] for p in plan], ["0x1", "0x3", "0x2", HLP])
+        self.assertAlmostEqual(plan[-1]["usd"], 187.5)
+        self.assertFalse(any(p["below_min"] for p in plan))
+
+    def test_no_vault_all_hlp(self):
+        plan = allocator.propose([vault("0x1", 0.2, passed=False)], 250.0)
+        self.assertEqual([(p["address"], p["weight"]) for p in plan], [(HLP, 1.0)])
 
 
 if __name__ == "__main__":
