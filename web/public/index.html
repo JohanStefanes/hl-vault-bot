@@ -3,189 +3,351 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#0a0d13" />
 <title>HL Vault Bot — Dashboard</title>
 <style>
   :root {
-    --bg: #0b0e14; --panel: #131722; --panel2: #1a2030;
-    --border: #232a3b; --fg: #e6e9f0; --muted: #8a93a8;
-    --accent: #4dd6a1; --accent2: #5aa9ff; --warn: #ffb454; --bad: #ff6b6b;
+    --bg: #0a0d13; --panel: #11151f; --panel2: #171c29; --line: #222939;
+    --fg: #e8ebf2; --muted: #8790a5; --dim: #5b6377;
+    --up: #3ddc97; --down: #ff6b6b; --blue: #6aa8ff; --warn: #ffb454;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--fg);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    line-height: 1.5; -webkit-font-smoothing: antialiased;
-  }
-  .wrap { max-width: 1100px; margin: 0 auto; padding: 32px 20px 80px; }
-  header { display: flex; align-items: baseline; justify-content: space-between;
-    flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
-  h1 { font-size: 22px; margin: 0; letter-spacing: -0.3px; }
-  h1 .tag { color: var(--accent); }
-  .sub { color: var(--muted); font-size: 13px; }
-  .banner { margin: 16px 0 28px; padding: 10px 14px; border-radius: 10px;
-    background: rgba(90,169,255,0.08); border: 1px solid rgba(90,169,255,0.25);
-    color: var(--accent2); font-size: 13px; }
-  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px;
-    color: var(--muted); margin: 36px 0 14px; font-weight: 600; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
-    gap: 14px; }
-  .card { background: var(--panel); border: 1px solid var(--border);
-    border-radius: 14px; padding: 18px 20px; }
-  .card .label { color: var(--muted); font-size: 12px; text-transform: uppercase;
-    letter-spacing: 0.5px; }
-  .card .value { font-size: 26px; font-weight: 700; margin-top: 6px;
-    font-family: var(--mono); }
-  .pos { color: var(--accent); } .neg { color: var(--bad); }
-  table { width: 100%; border-collapse: collapse; font-size: 13px;
-    background: var(--panel); border-radius: 14px; overflow: hidden;
-    border: 1px solid var(--border); }
-  th, td { padding: 11px 14px; text-align: right; border-bottom: 1px solid var(--border); }
-  th { color: var(--muted); font-weight: 600; text-transform: uppercase;
-    font-size: 11px; letter-spacing: 0.5px; background: var(--panel2); }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .up { color: var(--up); } .down { color: var(--down); } .muted { color: var(--muted); }
+
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--up);
+    box-shadow: 0 0 0 4px rgba(61,220,151,.15); }
+  .dot.stale { background: var(--warn); box-shadow: 0 0 0 4px rgba(255,180,84,.15); }
+  .stamp { color: var(--muted); font-size: 13px; }
+  .badge { font-size: 11px; color: var(--blue); border: 1px solid rgba(106,168,255,.3);
+    background: rgba(106,168,255,.08); padding: 3px 9px; border-radius: 99px; }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
+    font-weight: 600; margin: 36px 0 12px; display: flex; justify-content: space-between; align-items: baseline; }
+  h2 small { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--dim); }
+
+  /* Hero */
+  .hero { margin-top: 20px; padding: 22px 22px 8px; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px; }
+  .big { font-size: 40px; font-weight: 700; letter-spacing: -1px; line-height: 1.1; }
+  .delta { font-size: 15px; margin-top: 4px; }
+  .ranges { display: flex; gap: 4px; background: var(--panel2); padding: 3px; border-radius: 10px; }
+  .ranges button { background: none; border: 0; color: var(--muted); font: 600 12px var(--mono);
+    padding: 5px 10px; border-radius: 7px; cursor: pointer; }
+  .ranges button.on { background: var(--line); color: var(--fg); }
+  .chart { position: relative; height: 240px; margin-top: 14px; }
+  .chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .tip { position: absolute; top: 0; pointer-events: none; background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; font-size: 12px;
+    white-space: nowrap; transform: translateX(-50%); display: none; }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; background: var(--line);
+    border-radius: 16px; overflow: hidden; border: 1px solid var(--line); margin-top: 14px; }
+  .stat { background: var(--panel); padding: 14px 16px; }
+  .stat .l { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+  .stat .v { font-size: 18px; font-weight: 600; margin-top: 2px; }
+  .stat .s { color: var(--dim); font-size: 11px; }
+
+  /* Allocation */
+  .alloc { display: flex; height: 8px; border-radius: 6px; overflow: hidden; gap: 2px; margin-bottom: 12px; }
+  .alloc i { display: block; height: 100%; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .5px; background: var(--panel2); user-select: none; }
+  th.sort { cursor: pointer; } th.sort:hover { color: var(--fg); }
+  th.sort.on::after { content: " ↓"; } th.sort.on.asc::after { content: " ↑"; }
   th:first-child, td:first-child { text-align: left; }
-  tr:last-child td { border-bottom: none; }
-  td.name { font-weight: 600; }
-  td.num { font-family: var(--mono); }
-  .pill { display: inline-block; padding: 2px 8px; border-radius: 20px;
-    font-size: 11px; font-family: var(--mono); }
-  .pill.lock { background: rgba(255,180,84,0.15); color: var(--warn); }
-  .addr { color: var(--muted); font-family: var(--mono); font-size: 11px; }
-  .empty { color: var(--muted); padding: 24px; text-align: center;
-    background: var(--panel); border-radius: 14px; border: 1px solid var(--border); }
-  .cfg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .cfg span { background: var(--panel2); border: 1px solid var(--border);
-    border-radius: 8px; padding: 4px 10px; font-size: 12px; font-family: var(--mono);
-    color: var(--muted); }
-  footer { margin-top: 48px; color: var(--muted); font-size: 12px;
-    text-align: center; }
-  a { color: var(--accent2); }
-  .bar { height: 6px; background: var(--panel2); border-radius: 4px;
-    overflow: hidden; margin-top: 4px; }
-  .bar > i { display: block; height: 100%; background: var(--accent); }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: rgba(255,255,255,.02); }
+  .tbl { overflow-x: auto; border-radius: 16px; }
+  .vname { font-weight: 600; display: flex; align-items: center; gap: 8px; white-space: normal; }
+  .vname a { color: inherit; text-decoration: none; }
+  .vname a:hover { color: var(--blue); }
+  .sw { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+  .tag { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 99px; font-family: var(--mono); white-space: nowrap; flex: none; }
+  .rank { font-weight: 400; width: 18px; flex: none; color: var(--muted); }
+  .tag.held { color: var(--up); background: rgba(61,220,151,.12); }
+  .tag.lock { color: var(--warn); background: rgba(255,180,84,.12); }
+  .scorebar { width: 64px; height: 4px; background: var(--panel2); border-radius: 3px;
+    display: inline-block; vertical-align: middle; margin-right: 8px; overflow: hidden; }
+  .scorebar i { display: block; height: 100%; background: var(--blue); }
+  .spark { width: 96px; height: 28px; vertical-align: middle; }
+
+  .rules { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .rules span { font: 12px var(--mono); color: var(--muted); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; }
+  .empty { padding: 28px; text-align: center; color: var(--muted); }
+  footer { margin-top: 44px; color: var(--dim); font-size: 12px; text-align: center; line-height: 1.7; }
+  .more { display: block; width: 100%; background: none; border: 0; border-top: 1px solid var(--line);
+    color: var(--muted); padding: 10px; cursor: pointer; font: inherit; font-size: 12px; }
+  .more:hover { color: var(--fg); }
+
+  @media (max-width: 860px) {
+    .stats { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 18px 12px 48px; }
+    .big { font-size: 32px; }
+    .chart { height: 190px; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .hide-m { display: none; }
+    th, td { padding: 10px 8px; }
+    .spark { width: 64px; }
+    .hide-s { display: none; }
+    .vname { gap: 6px; }
+    .vname a { max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+    .tag { padding: 2px 5px; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div>
-      <h1>HL Vault Bot <span class="tag">· Dashboard</span></h1>
-      <div class="sub" id="generated">lade…</div>
+    <div class="brand"><span class="dot" id="dot"></span>HL Vault Bot</div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span class="stamp" id="stamp">lade…</span>
+      <span class="badge">Papertrading · kein echtes Geld</span>
     </div>
-    <div class="cfg" id="cfg"></div>
   </header>
 
-  <div class="banner">
-    📄 Read-only. Papertrading-Werte sind virtuell — kein echtes Geld, keine Transaktionen.
-    Renditen = reale Vault-Performance seit Einstieg.
-  </div>
-
-  <section>
-    <h2>Papertrading-Portfolio</h2>
-    <div id="paper"></div>
+  <section class="panel hero">
+    <div class="hero-top">
+      <div>
+        <div class="muted" style="font-size:13px">Portfoliowert</div>
+        <div class="big num" id="total">–</div>
+        <div class="delta num" id="delta"></div>
+      </div>
+      <div class="ranges" id="ranges">
+        <button data-d="7">1W</button><button data-d="30">1M</button><button data-d="0" class="on">Alles</button>
+      </div>
+    </div>
+    <div class="chart" id="chart"><div class="tip" id="tip"></div></div>
   </section>
 
-  <section>
-    <h2>Positionen</h2>
-    <div id="positions"></div>
-  </section>
+  <div class="stats" id="stats"></div>
 
-  <section>
-    <h2>Screener — qualifizierte Vaults</h2>
-    <div id="screener"></div>
-  </section>
+  <h2>Positionen <small id="posSub"></small></h2>
+  <div class="panel" id="positions"></div>
+
+  <h2>Abgeschlossene Trades <small id="tradeSub"></small></h2>
+  <div class="panel" id="trades"></div>
+
+  <h2>Screener <small id="scSub"></small></h2>
+  <div class="panel" id="screener"></div>
+  <div class="rules" id="rules"></div>
 
   <footer>
-    hl-vault-bot · statischer Export · <span id="foot"></span>
+    Read-only · Renditen = reale Vault-Performance seit Einstieg, nach Leader-Profit-Share.<br>
+    Verlauf ist aus den Vault-Kurven rekonstruiert, Tageswerte sind daher grob.
   </footer>
 </div>
 
 <script>
-const fmtUsd = x => x==null ? "–" : "$" + Number(x).toLocaleString("de-CH",{minimumFractionDigits:2,maximumFractionDigits:2});
-const fmtPct = x => x==null ? "–" : (x>=0?"+":"") + (x*100).toFixed(2) + "%";
-const fmtNum = (x,d=2) => x==null ? "–" : Number(x).toLocaleString("de-CH",{minimumFractionDigits:d,maximumFractionDigits:d});
-const fmtK   = x => x==null ? "–" : x>=1e6 ? (x/1e6).toFixed(1)+"M" : x>=1e3 ? (x/1e3).toFixed(0)+"k" : Math.round(x);
-const cls    = x => x==null ? "" : x>=0 ? "pos" : "neg";
-const short  = a => a ? a.slice(0,6)+"…"+a.slice(-4) : "";
-const dt     = ms => ms ? new Date(ms).toLocaleString("de-CH",{dateStyle:"medium",timeStyle:"short"}) : "–";
+const $ = id => document.getElementById(id);
+const COLORS = ["#6aa8ff", "#3ddc97", "#c58cff", "#ffb454", "#ff7eb6", "#5ee0e6"];
+const usd = (x, d = 2) => x == null ? "–" : "$" + Number(x).toLocaleString("de-CH", {minimumFractionDigits: d, maximumFractionDigits: d});
+const pct = (x, d = 2) => x == null ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(d) + "%";
+const sgn = x => x == null ? "" : x >= 0 ? "up" : "down";
+const kfmt = x => x == null ? "–" : x >= 1e6 ? (x / 1e6).toFixed(1) + "M" : x >= 1e3 ? (x / 1e3).toFixed(0) + "k" : Math.round(x);
+const day = ms => new Date(ms).toLocaleDateString("de-CH", {day: "2-digit", month: "short"});
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const clean = s => esc(String(s || "").trim());
+const vlink = (a, n) => `<a href="https://app.hyperliquid.xyz/vaults/${a}" target="_blank" rel="noopener">${clean(n)}</a>`;
+const ago = ms => {
+  const h = (Date.now() - ms) / 36e5;
+  return h < 1 ? "vor " + Math.max(1, Math.round(h * 60)) + " Min" : h < 48 ? "vor " + Math.round(h) + " Std" : "vor " + Math.round(h / 24) + " Tagen";
+};
 
-fetch("data.json?" + Date.now())
-  .then(r => r.json())
-  .then(render)
-  .catch(e => { document.getElementById("paper").innerHTML =
-    `<div class="empty">Konnte data.json nicht laden: ${e}</div>`; });
+let DATA, RANGE = 0;
 
-function render(d) {
-  document.getElementById("generated").textContent =
-    "Stand: " + dt(d.generated_at);
-  document.getElementById("foot").textContent = dt(d.generated_at);
+fetch("data.json?" + Date.now()).then(r => r.json()).then(d => { DATA = d; render(); })
+  .catch(e => { $("stamp").textContent = "data.json fehlt"; $("positions").innerHTML = `<div class="empty">Konnte data.json nicht laden: ${esc(e)}</div>`; });
 
+$("ranges").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  RANGE = +b.dataset.d;
+  [...$("ranges").children].forEach(x => x.classList.toggle("on", x === b));
+  drawHero();
+};
+
+function render() {
+  const d = DATA;
+  const stale = Date.now() - d.generated_at > 36 * 36e5;
+  $("dot").classList.toggle("stale", stale);
+  $("stamp").textContent = "Stand " + new Date(d.generated_at).toLocaleString("de-CH", {dateStyle: "medium", timeStyle: "short"}) + " · " + ago(d.generated_at);
+  drawHero(); drawStats(); drawPositions(); drawTrades(); drawScreener();
   const c = d.config || {};
-  document.getElementById("cfg").innerHTML = [
-    `maxDD ≤ ${(c.max_drawdown*100).toFixed(0)}%`,
-    `vol ≤ ${(c.max_vol_annual*100).toFixed(0)}%`,
-    `Alter ≥ ${c.min_age_days}d`,
-    c.equal_weight ? "Gleichgewicht" : "Score-gewichtet",
-    `max ${c.max_positions} Pos`,
-  ].map(t => `<span>${t}</span>`).join("");
+  $("rules").innerHTML = [`maxDD ≤ ${(c.max_drawdown * 100).toFixed(0)}%`, `Vol ≤ ${(c.max_vol_annual * 100).toFixed(0)}%`,
+    `Alter ≥ ${c.min_age_days}d`, c.equal_weight ? "Gleichgewicht" : "Score-gewichtet", `max ${c.max_positions} Positionen`]
+    .map(t => `<span>${t}</span>`).join("");
+}
 
-  // --- Paper ---
-  const p = d.paper;
-  const paperEl = document.getElementById("paper");
-  const posEl = document.getElementById("positions");
-  if (!p) {
-    paperEl.innerHTML = `<div class="empty">Kein Papertrading-Portfolio. Lege eins an:<br><code>python3 -m hlvault.cli paper init 5000</code></div>`;
-    posEl.innerHTML = "";
-  } else if (p.error) {
-    paperEl.innerHTML = `<div class="empty">Portfolio vorhanden, Bewertung fehlgeschlagen: ${p.error}</div>`;
-  } else {
-    const ret = p.total_return_pct;
-    paperEl.innerHTML = `<div class="cards">
-      <div class="card"><div class="label">Gesamtwert</div><div class="value ${cls(ret)}">${fmtUsd(p.total)}</div></div>
-      <div class="card"><div class="label">Rendite</div><div class="value ${cls(ret)}">${fmtPct(ret)}</div></div>
-      <div class="card"><div class="label">Investiert</div><div class="value">${fmtUsd(p.invested_value)}</div></div>
-      <div class="card"><div class="label">Cash</div><div class="value">${fmtUsd(p.cash)}</div></div>
-      <div class="card"><div class="label">Startkapital</div><div class="value">${fmtUsd(p.start_capital)}</div></div>
-    </div>`;
+function series() {
+  const s = (DATA.history && DATA.history.series) || [];
+  if (s.length) return s;
+  const p = DATA.paper;
+  return p && p.total != null ? [[p.created_ts, p.start_capital], [DATA.generated_at, p.total]] : [];
+}
 
-    const rows = (p.positions||[]).sort((a,b)=>b.value-a.value);
-    posEl.innerHTML = rows.length ? `<table>
-      <thead><tr><th>Vault</th><th>Einsatz</th><th>Wert</th><th>Rendite</th><th>Alter</th><th>Fee</th><th></th></tr></thead>
-      <tbody>${rows.map(r=>`<tr>
-        <td class="name">${r.name}<div class="addr">${short(r.address)}</div></td>
-        <td class="num">${fmtUsd(r.usd_in)}</td>
-        <td class="num">${fmtUsd(r.value)}</td>
-        <td class="num ${cls(r.return_pct)}">${fmtPct(r.return_pct)}</td>
-        <td class="num">${Math.round(r.age_days)}d</td>
-        <td class="num">${fmtUsd(r.fee)}</td>
-        <td>${r.locked?'<span class="pill lock">Lockup</span>':''}</td>
-      </tr>`).join("")}</tbody></table>` :
-      `<div class="empty">Keine offenen Positionen.</div>`;
-  }
+function drawHero() {
+  const p = DATA.paper || {}, all = series();
+  let s = all;
+  if (RANGE) { const cut = Date.now() - RANGE * 864e5; const i = all.findIndex(x => x[0] >= cut); s = all.slice(Math.max(0, i - 1)); }
+  $("total").textContent = usd(p.total);
+  const base = RANGE && s.length ? s[0][1] : p.start_capital;
+  const ch = p.total - base, chp = base ? ch / base : 0;
+  $("delta").innerHTML = `<span class="${sgn(ch)}">${ch >= 0 ? "+" : "−"}${usd(Math.abs(ch))} (${pct(chp)})</span> <span class="muted">${RANGE ? "in " + (RANGE === 7 ? "7 Tagen" : "30 Tagen") : "seit Start " + day(p.created_ts)}</span>`;
+  chart(s, base, p.start_capital);
+}
 
-  // --- Screener ---
-  const s = d.screener;
-  const scEl = document.getElementById("screener");
-  const vs = (s && s.vaults) || [];
-  if (!vs.length) {
-    scEl.innerHTML = `<div class="empty">Kein Screener-Snapshot. Erzeuge einen:<br><code>python3 -m hlvault.export_web --screen</code></div>`;
-  } else {
-    const maxScore = Math.max(...vs.map(v=>v.score||0), 1);
-    scEl.innerHTML = `<table>
-      <thead><tr><th>#</th><th>Vault</th><th>Score</th><th>Sharpe</th><th>CAGR</th><th>MaxDD</th><th>TVL</th><th>Alter</th></tr></thead>
-      <tbody>${vs.map(v=>`<tr>
-        <td class="num">${v.rank}</td>
-        <td class="name">${v.name}
-          <div class="bar"><i style="width:${(v.score/maxScore*100).toFixed(0)}%"></i></div>
-          <div class="addr">${short(v.address)}</div></td>
-        <td class="num">${fmtNum(v.score,1)}</td>
-        <td class="num">${fmtNum(v.sharpe)}</td>
-        <td class="num ${cls(v.cagr)}">${v.cagr==null?"–":fmtPct(v.cagr)}</td>
-        <td class="num ${cls(v.max_drawdown)}">${v.max_drawdown==null?"–":fmtPct(v.max_drawdown)}</td>
-        <td class="num">${fmtK(v.tvl)}</td>
-        <td class="num">${Math.round(v.age_days)}d</td>
-      </tr>`).join("")}</tbody></table>`;
-  }
+function chart(s, base, start) {
+  const el = $("chart"), tip = $("tip");
+  el.querySelector("svg")?.remove();
+  if (s.length < 2) return;
+  const W = el.clientWidth, H = el.clientHeight, pad = {t: 10, b: 22, l: 0, r: 52};
+  const xs = s.map(p => p[0]), ys = s.map(p => p[1]);
+  let lo = Math.min(...ys, base), hi = Math.max(...ys, base);
+  const m = (hi - lo) * 0.15 || 1; lo -= m; hi += m;
+  const X = t => pad.l + (t - xs[0]) / (xs.at(-1) - xs[0]) * (W - pad.l - pad.r);
+  const Y = v => pad.t + (hi - v) / (hi - lo) * (H - pad.t - pad.b);
+  const col = ys.at(-1) >= base ? "var(--up)" : "var(--down)";
+  const line = s.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ");
+  const area = line + ` L${X(xs.at(-1))} ${H - pad.b} L${X(xs[0])} ${H - pad.b} Z`;
+  const ticks = [0, 1, 2, 3].map(i => lo + m + (hi - lo - 2 * m) * i / 3);
+  const xt = [0, .33, .66, 1].map(f => xs[0] + f * (xs.at(-1) - xs[0]));
+  el.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${W} ${H}">
+    <defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".25"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    ${ticks.map(v => `<line x1="0" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${W - pad.r + 8}" y="${Y(v) + 4}" fill="var(--dim)" font-size="11" font-family="var(--mono)">${usd(v, 0)}</text>`).join("")}
+    ${xt.map((t, i) => `<text x="${X(t)}" y="${H - 4}" fill="var(--dim)" font-size="11" text-anchor="${i === 0 ? "start" : i === 3 ? "end" : "middle"}">${day(t)}</text>`).join("")}
+    <line x1="0" x2="${W - pad.r}" y1="${Y(start)}" y2="${Y(start)}" stroke="var(--muted)" stroke-dasharray="3 4" stroke-width="1" opacity=".6"/>
+    <path d="${area}" fill="url(#g)"/>
+    <path d="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
+    <line id="cx" y1="${pad.t}" y2="${H - pad.b}" stroke="var(--muted)" stroke-width="1" opacity="0"/>
+    <circle id="cd" r="4" fill="${col}" stroke="var(--bg)" stroke-width="2" opacity="0"/>
+    <rect x="0" y="0" width="${W - pad.r}" height="${H}" fill="transparent" id="hit"/>
+  </svg>`);
+  const svg = el.querySelector("svg"), cx = svg.querySelector("#cx"), cd = svg.querySelector("#cd");
+  const move = e => {
+    const r = svg.getBoundingClientRect(), mx = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+    let i = 0, best = Infinity;
+    s.forEach((p, j) => { const dx = Math.abs(X(p[0]) - mx); if (dx < best) { best = dx; i = j; } });
+    const [t, v] = s[i], x = X(t), y = Y(v);
+    cx.setAttribute("x1", x); cx.setAttribute("x2", x); cx.setAttribute("opacity", .5);
+    cd.setAttribute("cx", x); cd.setAttribute("cy", y); cd.setAttribute("opacity", 1);
+    tip.style.display = "block"; tip.style.left = Math.min(Math.max(x, 60), W - pad.r - 60) + "px";
+    tip.innerHTML = `<span class="muted">${day(t)}</span> <b class="num">${usd(v)}</b> <span class="num ${sgn(v - start)}">${pct(v / start - 1, 1)}</span>`;
+  };
+  const leave = () => { tip.style.display = "none"; cx.setAttribute("opacity", 0); cd.setAttribute("opacity", 0); };
+  svg.addEventListener("mousemove", move); svg.addEventListener("touchmove", move, {passive: true});
+  svg.addEventListener("mouseleave", leave); svg.addEventListener("touchend", leave);
+}
+addEventListener("resize", () => DATA && drawHero());
+
+function drawStats() {
+  const p = DATA.paper || {}, s = series().map(x => x[1]), tr = (DATA.history && DATA.history.trades) || [];
+  let peak = -Infinity, dd = 0;
+  s.forEach(v => { peak = Math.max(peak, v); dd = Math.min(dd, v / peak - 1); });
+  const curDD = s.length ? s.at(-1) / Math.max(...s) - 1 : 0;
+  const days = (DATA.generated_at - p.created_ts) / 864e5;
+  const ann = days > 7 && p.total_return_pct != null ? Math.pow(1 + p.total_return_pct, 365 / days) - 1 : null;
+  const wins = tr.filter(t => t.return_pct > 0).length;
+  const realized = tr.reduce((a, t) => a + t.usd_out - t.usd_in, 0);
+  const best = [...(p.positions || []).map(x => ({n: x.name, r: x.return_pct})), ...tr.map(t => ({n: t.name, r: t.return_pct}))]
+    .sort((a, b) => b.r - a.r)[0];
+  const item = (l, v, sub = "", c = "") => `<div class="stat"><div class="l">${l}</div><div class="v num ${c}">${v}</div><div class="s">${sub}</div></div>`;
+  $("stats").innerHTML = [
+    item("Startkapital", usd(p.start_capital), "200 CHF · " + day(p.created_ts)),
+    item("Laufzeit", Math.round(days) + " Tage", ann != null ? "annualisiert " + pct(ann, 0) : ""),
+    item("Max. Drawdown", pct(dd, 1), "aktuell " + pct(curDD, 1), dd < -0.05 ? "down" : ""),
+    item("Realisiert", (realized >= 0 ? "+" : "−") + usd(Math.abs(realized)), tr.length + " Trades geschlossen", sgn(realized)),
+    item("Trefferquote", tr.length ? Math.round(wins / tr.length * 100) + "%" : "–", `${wins} von ${tr.length} im Plus`),
+    item("Bester Vault", best ? pct(best.r, 1) : "–", best ? clean(best.n).slice(0, 24) : "", "up"),
+  ].join("");
+}
+
+function spark(curve, color) {
+  if (!curve || curve.length < 2) return `<span class="muted" style="font-size:11px">zu neu</span>`;
+  const W = 96, H = 28, xs = curve.map(c => c[0]), ys = curve.map(c => c[1]);
+  const lo = Math.min(...ys, 1), hi = Math.max(...ys, 1), r = hi - lo || 1;
+  const pts = curve.map(c => ((c[0] - xs[0]) / (xs.at(-1) - xs[0]) * W).toFixed(1) + "," + (2 + (hi - c[1]) / r * (H - 4)).toFixed(1)).join(" ");
+  const y1 = 2 + (hi - 1) / r * (H - 4);
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${y1}" y2="${y1}" stroke="var(--line)" stroke-dasharray="2 3"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function drawPositions() {
+  const p = DATA.paper, el = $("positions");
+  if (!p || p.error) { el.innerHTML = `<div class="empty">${p ? "Bewertung fehlgeschlagen: " + esc(p.error) : "Kein Portfolio."}</div>`; return; }
+  const rows = (p.positions || []).slice().sort((a, b) => b.value - a.value);
+  if (!rows.length) { el.innerHTML = `<div class="empty">Keine offenen Positionen.</div>`; return; }
+  const curves = (DATA.history && DATA.history.position_curves) || {};
+  const tot = rows.reduce((a, r) => a + r.value, 0) + (p.cash || 0);
+  $("posSub").textContent = `${rows.length} offen · Cash ${usd(p.cash)}`;
+  el.innerHTML = `<div style="padding:14px 14px 0"><div class="alloc">${rows.map((r, i) => `<i style="flex:${r.value / tot};background:${COLORS[i % 6]}" title="${clean(r.name)}"></i>`).join("")}${p.cash > 0.5 ? `<i style="flex:${p.cash / tot};background:var(--line)"></i>` : ""}</div></div>
+  <div class="tbl"><table><thead><tr><th>Vault</th><th class="hide-m">Verlauf</th><th>Wert</th><th>Rendite</th><th class="hide-m">Anteil</th><th class="hide-m">Einsatz</th><th class="hide-m">Seit</th><th class="hide-m">Fee</th></tr></thead>
+  <tbody>${rows.map((r, i) => `<tr>
+    <td><div class="vname"><span class="sw" style="background:${COLORS[i % 6]}"></span>${vlink(r.address, r.name)}${r.locked ? '<span class="tag lock">Lockup</span>' : ""}</div></td>
+    <td class="hide-m">${spark(curves[r.address], r.return_pct >= 0 ? "var(--up)" : "var(--down)")}</td>
+    <td class="num">${usd(r.value)}</td>
+    <td class="num ${sgn(r.return_pct)}">${pct(r.return_pct, 1)}</td>
+    <td class="num hide-m muted">${(r.value / tot * 100).toFixed(0)}%</td>
+    <td class="num hide-m muted">${usd(r.usd_in)}</td>
+    <td class="num hide-m muted">${Math.round(r.age_days)}d</td>
+    <td class="num hide-m muted">${usd(r.fee)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+function drawTrades() {
+  const tr = (DATA.history && DATA.history.trades) || [], el = $("trades");
+  if (!tr.length) { el.innerHTML = `<div class="empty">Noch keine geschlossenen Trades.</div>`; return; }
+  const sum = tr.reduce((a, t) => a + t.usd_out - t.usd_in, 0);
+  $("tradeSub").innerHTML = `${tr.length} Trades · <span class="${sgn(sum)}">${sum >= 0 ? "+" : "−"}${usd(Math.abs(sum))}</span>`;
+  el.innerHTML = `<div class="tbl"><table><thead><tr><th>Vault</th><th class="hide-m">Zeitraum</th><th class="hide-m">Dauer</th><th>Ergebnis</th><th>Rendite</th></tr></thead>
+  <tbody>${tr.map(t => `<tr>
+    <td><div class="vname">${vlink(t.address, t.name)}</div></td>
+    <td class="hide-m muted">${day(t.entry_ts)} → ${day(t.exit_ts)}</td>
+    <td class="num hide-m muted">${Math.round(t.days)}d</td>
+    <td class="num ${sgn(t.usd_out - t.usd_in)}">${t.usd_out >= t.usd_in ? "+" : "−"}${usd(Math.abs(t.usd_out - t.usd_in))}</td>
+    <td class="num ${sgn(t.return_pct)}">${pct(t.return_pct, 1)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+let SC = {key: "score", asc: false, all: false};
+function drawScreener() {
+  const s = DATA.screener || {}, el = $("screener");
+  const vs = (s.vaults || []).slice();
+  if (!vs.length) { el.innerHTML = `<div class="empty">Kein Screener-Snapshot.</div>`; return; }
+  $("scSub").textContent = `${s.passed} von ${(s.total_vaults || 0).toLocaleString("de-CH")} Vaults bestehen alle Filter`;
+  const held = new Set(((DATA.paper || {}).positions || []).map(p => p.address));
+  const maxScore = Math.max(...vs.map(v => v.score || 0), 1);
+  const k = SC.key;
+  vs.sort((a, b) => ((a[k] ?? -1e9) - (b[k] ?? -1e9)) * (SC.asc ? 1 : -1));
+  const show = SC.all ? vs : vs.slice(0, 10);
+  const cols = [["score", "Score", ""], ["sharpe", "Sharpe", "hide-s"], ["cagr", "CAGR", ""], ["max_drawdown", "MaxDD", "hide-m"], ["vol", "Vol", "hide-m"], ["tvl", "TVL", "hide-m"], ["age_days", "Alter", "hide-m"]];
+  el.innerHTML = `<div class="tbl"><table><thead><tr><th>Vault</th>${cols.map(([key, l, c]) => `<th class="sort ${c} ${k === key ? "on" + (SC.asc ? " asc" : "") : ""}" data-k="${key}">${l}</th>`).join("")}</tr></thead>
+  <tbody>${show.map(v => `<tr>
+    <td><div class="vname"><span class="rank num">${v.rank}</span>${vlink(v.address, v.name)}${held.has(v.address) ? '<span class="tag held"><span class="hide-m">im </span>Depot</span>' : ""}</div></td>
+    <td class="num"><span class="scorebar hide-m"><i style="width:${(v.score / maxScore * 100).toFixed(0)}%"></i></span>${(v.score ?? 0).toFixed(1)}</td>
+    <td class="num hide-s">${v.sharpe == null ? "–" : v.sharpe.toFixed(2)}</td>
+    <td class="num ${sgn(v.cagr)}">${pct(v.cagr, 0)}</td>
+    <td class="num hide-m muted">${pct(v.max_drawdown, 1)}</td>
+    <td class="num hide-m muted">${v.vol == null ? "–" : (v.vol * 100).toFixed(0) + "%"}</td>
+    <td class="num hide-m muted">${kfmt(v.tvl)}</td>
+    <td class="num hide-m muted">${Math.round(v.age_days)}d</td></tr>`).join("")}</tbody></table></div>
+  ${vs.length > 10 ? `<button class="more" id="scMore">${SC.all ? "Weniger anzeigen" : `Alle ${vs.length} anzeigen`}</button>` : ""}`;
+  el.querySelectorAll("th.sort").forEach(th => th.onclick = () => {
+    SC.asc = SC.key === th.dataset.k ? !SC.asc : false; SC.key = th.dataset.k; drawScreener();
+  });
+  const mb = $("scMore"); if (mb) mb.onclick = () => { SC.all = !SC.all; drawScreener(); };
 }
 </script>
 </body>
