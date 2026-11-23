@@ -18,6 +18,12 @@ cd "$REPO"
 
 echo "=== hl-vault-bot Dashboard-Refresh $(date '+%Y-%m-%d %H:%M') ==="
 
+# 0. Reissleinen-Check + Score-Snapshot in die DB (nur watch speichert Laeufe).
+# Nicht fatal: ein Fehler hier soll den Dashboard-Refresh nicht blockieren.
+echo "-- watch --"
+python3 -m hlvault.cli -q watch --limit 0 2>&1 | sed -n '/ALERTS/,/^$/p;/Keine Alerts/p' \
+  || echo "WARNUNG: watch fehlgeschlagen"
+
 # 1. Frischen Snapshot exportieren (screent live gegen Mainnet, bewertet Positionen)
 # Bis zu 3 Versuche: der 14MB-Stats-Endpoint liefert unter Last mal IncompleteRead.
 echo "-- export --"

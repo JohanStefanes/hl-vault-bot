@@ -77,7 +77,12 @@ def value_position(pos: dict, detail: dict, now_ms: int,
     Return seit Einstieg = forward_return(detail, entry_ts, now).
     gross = usd_in * (1+r). Profit-Share nur auf Gewinn ueber HWM.
     """
-    r = bt.forward_return(detail, pos["entry_ts"], now_ms)
+    # month-Serie hat ~10h-Bins statt ~70h bei allTime, deckt aber nur ~30 Tage ab.
+    r = None
+    if now_ms - pos["entry_ts"] < 28 * MS_DAY:
+        r = bt.forward_return(detail, pos["entry_ts"], now_ms, period="month")
+    if r is None:
+        r = bt.forward_return(detail, pos["entry_ts"], now_ms)
     if r is None:
         # keine neuen Datenpunkte -> Wert unveraendert
         gross = pos["usd_in"]
@@ -201,8 +206,9 @@ def rebalance(conn: sqlite3.Connection, results, details: dict,
                     delta = cash
                 if delta < p.min_deposit_usd:
                     continue
-                # Nachkauf: gewichteter HWM-Reset (neue Kostenbasis anteilig)
-                new_in = pos["usd_in"] + delta
+                # Nachkauf: Rendite-Uhr startet neu, also aktuellen Wert als Basis
+                # nehmen - sonst gehen bisherige Gewinne/Verluste verloren.
+                new_in = have + delta
                 conn.execute(
                     "UPDATE paper_positions SET usd_in=?, entry_ts=?, hwm_ratio=1.0 "
                     "WHERE id=?", (new_in, now, pos["id"]))
