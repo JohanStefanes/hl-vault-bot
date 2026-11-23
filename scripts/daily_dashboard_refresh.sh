@@ -24,6 +24,9 @@ echo "-- watch --"
 python3 -m hlvault.cli -q watch --limit 0 2>&1 | sed -n '/ALERTS/,/^$/p;/Keine Alerts/p' \
   || echo "WARNUNG: watch fehlgeschlagen"
 
+echo "-- hlp --"
+python3 -m hlvault.cli -q hlp 2>&1 || echo "WARNUNG: HLP-Waechter fehlgeschlagen"
+
 # 1. Frischen Snapshot exportieren (screent live gegen Mainnet, bewertet Positionen)
 # Bis zu 3 Versuche: der 14MB-Stats-Endpoint liefert unter Last mal IncompleteRead.
 echo "-- export --"

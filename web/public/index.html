@@ -29,6 +29,10 @@
   .badge { font-size: 11px; color: var(--blue); border: 1px solid rgba(106,168,255,.3);
     background: rgba(106,168,255,.08); padding: 3px 9px; border-radius: 99px; }
 
+  .hlp { padding: 14px 16px; }
+  .hlp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .hlp-m { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; }
+  .hlp-a { margin-top: 12px; padding: 10px 12px; border-left: 3px solid; background: var(--panel2); border-radius: 8px; font-size: 13px; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
   h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
     font-weight: 600; margin: 36px 0 12px; display: flex; justify-content: space-between; align-items: baseline; }
@@ -138,6 +142,9 @@
 
   <div class="stats" id="stats"></div>
 
+  <h2>HLP-Wächter <small id="hlpSub"></small></h2>
+  <div class="panel hlp" id="hlp"></div>
+
   <h2>Positionen <small id="posSub"></small></h2>
   <div class="panel" id="positions"></div>
 
@@ -187,11 +194,24 @@ function render() {
   const stale = Date.now() - d.generated_at > 36 * 36e5;
   $("dot").classList.toggle("stale", stale);
   $("stamp").textContent = "Stand " + new Date(d.generated_at).toLocaleString("de-CH", {dateStyle: "medium", timeStyle: "short"}) + " · " + ago(d.generated_at);
-  drawHero(); drawStats(); drawPositions(); drawTrades(); drawScreener();
+  drawHero(); drawStats(); drawHlp(); drawPositions(); drawTrades(); drawScreener();
   const c = d.config || {};
   $("rules").innerHTML = [`maxDD ≤ ${(c.max_drawdown * 100).toFixed(0)}%`, `Vol ≤ ${(c.max_vol_annual * 100).toFixed(0)}%`,
     `Alter ≥ ${c.min_age_days}d`, c.equal_weight ? "Gleichgewicht" : "Score-gewichtet", `max ${c.max_positions} Positionen`]
     .map(t => `<span>${t}</span>`).join("");
+}
+
+function drawHlp() {
+  const h = DATA.hlp_watch;
+  if (!h) { $("hlp").innerHTML = `<div class="empty">Noch kein Wächter-Lauf.</div>`; return; }
+  const col = {ok: "var(--up)", hinweis: "var(--warn)", alarm: "var(--down)"}[h.level] || "var(--muted)";
+  const label = {ok: "Alles ruhig", hinweis: "Hinweis", alarm: "Alarm"}[h.level] || "Fehler: " + esc(h.error);
+  $("hlpSub").textContent = "täglich · Grenzen: Drawdown 5 %, 48 Std −2 %, Abfluss 30 %/7 Tage";
+  const m = [["Drawdown", pct(h.drawdown, 1)], ["48 Std", pct(h.ret_48h, 1)], ["90 Tage p.a.", pct(h.ret_90d_pa, 1)],
+    ["HYPE-Carry p.a.", pct(h.carry_pa, 1)], ["TVL", "$" + kfmt(h.tvl)], ["TVL 7 Tage", pct(h.tvl_chg_7d, 1)]];
+  $("hlp").innerHTML = `<div class="hlp-head"><span class="dot" style="background:${col};box-shadow:none"></span><b style="color:${col}">${label}</b></div>
+    <div class="hlp-m">${m.map(([l, v]) => `<div><div class="muted" style="font-size:11px">${l}</div><div class="num">${v}</div></div>`).join("")}</div>
+    ${(h.alerts || []).map(a => `<div class="hlp-a" style="border-color:${a.level === "alarm" ? "var(--down)" : "var(--warn)"}"><b>${esc(a.text)}</b><div class="muted">→ ${esc(a.action)}</div></div>`).join("")}`;
 }
 
 function series() {

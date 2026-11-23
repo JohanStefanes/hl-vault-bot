@@ -83,10 +83,21 @@ class Portfolio:
 
 
 @dataclass
+class HlpWatch:
+    """Grenzen fuer den HLP-Waechter (hlp_watch.py)."""
+
+    max_drawdown: float = 0.05     # schlechtester Monat bisher -5.8 %
+    max_loss_48h: float = 0.02     # JELLY/ETH-Wal-artige Einzelereignisse
+    max_tvl_drop_7d: float = 0.30  # Massenabfluss
+    hurdle_pa: float = 0.08        # USDC-Verleih (Felix) als Messlatte
+
+
+@dataclass
 class Config:
     filters: Filters = field(default_factory=Filters)
     weights: Weights = field(default_factory=Weights)
     portfolio: Portfolio = field(default_factory=Portfolio)
+    hlp_watch: HlpWatch = field(default_factory=HlpWatch)
     top_n_detail: int = 100  # so viele Kandidaten holen Detaildaten
 
 

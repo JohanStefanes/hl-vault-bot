@@ -178,6 +178,14 @@ def _history_block(details: dict) -> dict | None:
     return {"series": series, "trades": trades, "position_curves": spark}
 
 
+def _hlp_block() -> dict:
+    from . import hlp_watch
+    try:
+        return hlp_watch.run(CONFIG)
+    except Exception as e:  # Waechter-Fehler soll den Export nicht verhindern
+        return {"level": "fehler", "alerts": [], "error": str(e)}
+
+
 def build(do_screen: bool) -> dict:
     details: dict[str, dict] = {}
     try:
@@ -194,6 +202,7 @@ def build(do_screen: bool) -> dict:
             "max_positions": CONFIG.portfolio.max_positions,
             "equal_weight": CONFIG.portfolio.equal_weight,
         },
+        "hlp_watch": _hlp_block(),
         "screener": _screener_block(do_screen),
         "paper": _paper_block({a: d for a, d in details.items() if d}),
     }

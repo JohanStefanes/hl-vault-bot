@@ -137,6 +137,20 @@ def cmd_watch(args) -> int:
     return 0
 
 
+def cmd_hlp(args) -> int:
+    """HLP-Waechter: Drawdown, Einzelverlust, Abfluss, Vergleich mit Alternativen."""
+    from . import hlp_watch
+
+    s = hlp_watch.run(CONFIG)
+    f = lambda x: "n/a" if x is None else f"{x:+.1%}"
+    print(f"HLP-Waechter: {s['level'].upper()}")
+    print(f"  Drawdown {f(s['drawdown'])} | 48 Std {f(s['ret_48h'])} | 90 Tage p.a. "
+          f"{f(s['ret_90d_pa'])} | HYPE-Carry p.a. {f(s['carry_pa'])} | TVL 7 Tage {f(s['tvl_chg_7d'])}")
+    for a in s["alerts"]:
+        print(f"  [{a['level'].upper()}] {a['text']}\n      -> {a['action']}")
+    return 0
+
+
 def cmd_fetch_cache(args) -> int:
     """Detaildaten der Kandidaten einmal holen und cachen (fuer backtest)."""
     import os
@@ -350,6 +364,9 @@ def main(argv=None) -> int:
     w = sub.add_parser("watch", help="Taeglicher Check + Alerts")
     w.add_argument("-n", "--limit", type=int, default=10)
     w.set_defaults(func=cmd_watch)
+
+    hp = sub.add_parser("hlp", help="HLP-Waechter (taeglicher Gesundheitscheck)")
+    hp.set_defaults(func=cmd_hlp)
 
     fc = sub.add_parser("fetch-cache",
                         help="Detaildaten einmal holen und cachen (fuer backtest)")
